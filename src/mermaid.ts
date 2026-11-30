@@ -192,7 +192,7 @@ function resolveChromium(): string | null {
 }
 
 /** Chromium-family browsers in their stock locations, most-likely first. */
-function systemChromiumCandidates(): string[] {
+export function systemChromiumCandidates(): string[] {
   if (process.platform === "darwin") {
     return [
       "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -220,7 +220,7 @@ function systemChromiumCandidates(): string[] {
 }
 
 /** Where playwright expects the browser, or null if it can't even tell us that. */
-function chromiumPath(): string | null {
+export function chromiumPath(): string | null {
   try {
     // Resolved lazily and defensively: `executablePath()` throws on some installs rather than
     // returning a path, and this runs on the error path, where a second throw loses the message.

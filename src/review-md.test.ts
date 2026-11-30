@@ -866,6 +866,23 @@ describe("invocations that would exit 0 having checked nothing", () => {
     assert.equal(invocationProblem(["--manifest", "p.json"], [], FLAGS, true), null);
   });
 
+  it("refuses a destination that is neither HTML nor PDF", () => {
+    // `review-md doc.md Doc.pdf` once wrote HTML under a .pdf name; any other extension would too.
+    assert.match(invocationProblem(["doc.md", "Doc.docx"], ["doc.md", "Doc.docx"], FLAGS, false) ?? "", /'\.docx'/);
+    assert.match(invocationProblem(["doc.md", "out"], ["doc.md", "out"], FLAGS, false) ?? "", /no extension/);
+  });
+
+  it("accepts .html, .htm and .pdf destinations in any case", () => {
+    for (const dst of ["o.html", "o.htm", "o.pdf", "O.PDF", "O.HTML"]) {
+      assert.equal(invocationProblem(["doc.md", dst], ["doc.md", dst], FLAGS, false), null, dst);
+    }
+  });
+
+  it("refuses --artifact with a .pdf destination", () => {
+    const why = invocationProblem(["doc.md", "o.pdf", "--artifact"], ["doc.md", "o.pdf"], FLAGS, false);
+    assert.match(why ?? "", /--artifact/);
+  });
+
   it("allows an ordinary invocation in any flag order", () => {
     assert.equal(invocationProblem(["--strict", "doc.md"], ["doc.md"], FLAGS, false), null);
     assert.equal(invocationProblem(["doc.md", "out.html", "--quiet"], ["doc.md", "out.html"], FLAGS, false), null);
@@ -1086,5 +1103,80 @@ describe("the browser build", () => {
     } finally {
       await browser.close();
     }
+  });
+});
+
+describe("the CLI's destination is the output format", () => {
+  const CLI = path.resolve(import.meta.dirname, "index.ts");
+  const TSX = path.resolve(import.meta.dirname, "../node_modules/.bin/tsx");
+
+  async function run(dst: string, extra: string[] = []) {
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { spawnSync } = await import("node:child_process");
+    const os = await import("node:os");
+    const dir = mkdtempSync(path.join(os.tmpdir(), "review-md-cli-"));
+    const src = path.join(dir, "doc.md");
+    writeFileSync(src, "# A doc\n\nWhy it matters.\n\n## One\n\nBody text.\n");
+    const out = path.join(dir, dst);
+    const result = spawnSync(TSX, [CLI, src, out, "--no-diagrams", "--no-fonts", ...extra], {
+      encoding: "utf8",
+      cwd: dir,
+      env: { ...process.env, NO_UPDATE_NOTIFIER: "1" },
+      timeout: 120_000,
+    });
+    return { out, result };
+  }
+
+  it("prints a real PDF for a .pdf destination, and reports its pages", async (t) => {
+    const { findChrome, isPdf, pdfPageCount } = await import("./pdf.ts");
+    if (!findChrome()) {
+      t.skip("no Chrome to print with");
+      return;
+    }
+    const { readFileSync } = await import("node:fs");
+    const { out, result } = await run("Doc.pdf");
+    assert.equal(result.status, 0, result.stderr);
+    const bytes = readFileSync(out);
+    assert.ok(isPdf(bytes), `not a PDF: ${bytes.subarray(0, 20).toString("latin1")}`);
+    assert.ok(pdfPageCount(bytes) >= 1);
+    assert.match(result.stdout, /✓ .*Doc\.pdf .*PDF, \d+ pages?\)/);
+  });
+
+  it("refuses an unknown extension and writes nothing", async () => {
+    const { out, result } = await run("Doc.docx");
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /\.docx/);
+    assert.equal(existsSync(out), false);
+  });
+
+  it("still writes HTML for a .html destination", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { out, result } = await run("Doc.html");
+    assert.equal(result.status, 0, result.stderr);
+    const html = readFileSync(out, "utf8");
+    assert.match(html, /^<!doctype html>/i);
+    assert.match(html, /Why it matters\./);
+  });
+});
+
+describe("pdf helpers", () => {
+  it("knows a PDF by its magic bytes, not its name", async () => {
+    const { isPdf } = await import("./pdf.ts");
+    assert.equal(isPdf(Buffer.from("%PDF-1.4\n")), true);
+    assert.equal(isPdf(Buffer.from("<!doctype html>")), false);
+  });
+
+  it("counts pages, not the page tree", async () => {
+    const { pdfPageCount } = await import("./pdf.ts");
+    assert.equal(pdfPageCount(Buffer.from("<</Type /Pages /Count 2>> <</Type /Page>> <</Type/Page>>")), 2);
+  });
+
+  it("fails with nothing written when there is no Chrome", async () => {
+    const { mkdtempSync } = await import("node:fs");
+    const os = await import("node:os");
+    const { writePdf } = await import("./pdf.ts");
+    const dst = path.join(mkdtempSync(path.join(os.tmpdir(), "review-md-nochrome-")), "x.pdf");
+    assert.throws(() => writePdf("<!doctype html><p>x</p>", dst, null), /no Chrome found/);
+    assert.equal(existsSync(dst), false);
   });
 });

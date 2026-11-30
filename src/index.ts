@@ -30,6 +30,7 @@ import {
   type Diagram,
 } from "./mermaid.ts";
 import { invocationProblem, knownFlags } from "./invocation.ts";
+import { isPdfPath, writePdf } from "./pdf.ts";
 import { renderMarkdown } from "./render.ts";
 import { page } from "./theme.ts";
 
@@ -38,7 +39,8 @@ const DEFAULT_OUT_DIR = "rendered-docs";
 const USAGE = `
 review-md — markdown → one self-contained styled HTML file
 
-  review-md <src.md> [dst.html] [options]
+  review-md <src.md> [dst.html | dst.pdf] [options]
+                           (.pdf prints the page with headless Chrome)
   review-md --manifest <pack.json> [options]
 
 Options
@@ -229,11 +231,15 @@ function renderOne(
   });
 
   mkdirSync(path.dirname(job.absOut), { recursive: true });
-  writeFileSync(job.absOut, html);
+  // A .pdf destination is printed, never written as HTML under a .pdf name — see pdf.ts.
+  const written = isPdfPath(job.absOut)
+    ? writePdf(html, job.absOut)
+    : (writeFileSync(job.absOut, html), { bytes: Buffer.byteLength(html), pages: null });
 
   if (!globals.quiet) {
-    const size = `${Math.round(html.length / 1024)} KB`;
-    console.log(`✓ ${path.relative(process.cwd(), job.absOut)}  (${size})`);
+    const size = `${Math.round(written.bytes / 1024)} KB`;
+    const pages = written.pages === null ? "" : `, PDF, ${written.pages} page${written.pages === 1 ? "" : "s"}`;
+    console.log(`✓ ${path.relative(process.cwd(), job.absOut)}  (${size}${pages})`);
   }
 
   return { title: titleText, blurb: summarise(rendered.standfirst), hadProblems };
