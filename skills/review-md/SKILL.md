@@ -237,7 +237,7 @@ regression: it used to vanish as an unknown element. Write placeholders in backt
 - **Link rewriting** — an intra-pack `.md` link becomes the sibling's local `.html`; any other
   in-repo `.md` or directory link becomes a URL on the source repo's own forge, so the file still
   works off-repo. External links, anchors and `.html` links are left exactly as authored.
-- **Print stylesheet** → `Cmd-P` gives a sane PDF: banner collapses to a rule, jump rail and
+- **Print stylesheet** → a `.pdf` destination prints it for you: banner collapses to a rule, jump rail and
   watermark drop out (**and the grid un-grids with them**, or the body prints two-thirds width
   against a blank strip), callouts/tables/rows don't split across pages, `thead` repeats, external
   link targets print inline.
@@ -462,6 +462,19 @@ Re-rendering keeps the HTML current. It does nothing about the manifest, and the
 
 ⚠️ `--strict` passes either way, and so does a link checker. Nothing mechanical sees this.
 
+## Getting a PDF
+
+**PDF: give a `.pdf` destination — `review-md doc.md out/Doc.pdf`.** It renders the page, prints it
+with headless Chrome (Chrome / Chromium / Edge, or `REVIEW_MD_CHROMIUM`), checks the result starts
+with `%PDF-` and reports the page count. No Chrome → exit 1 and nothing written. Any destination
+other than `.html` / `.htm` / `.pdf` is refused.
+
+⛔ **Before attaching any rendered file to mail, run `file` on it** and check it says `PDF document`
+(or `HTML document`) to match its name. Up to 0.1.7, `review-md doc.md Doc.pdf` wrote **HTML under
+a .pdf name**, printed `✓ Doc.pdf (251 KB)` and exited 0, and that file went to a client who could
+not open it. The ✓ describes what the tool meant to write; `file` describes what is on disk — and an
+older install on another machine still has the old behaviour.
+
 ## Page budgets — measure, don't estimate
 
 When a doc has a page budget ("max 2 A4"), measure the printed PDF; word count is a poor predictor
@@ -474,6 +487,6 @@ above it does nothing until you cut the quote or the tables beside it.
 
 1. **In a pack? → `--manifest`.** Otherwise `review-md <src.md>` — read the footnote warnings; they're usually real.
 2. **Open every rendered file in `browser-automation`** (§ _Always open what you rendered_) — check the masthead reads right, set `--kicker` / `--banner-*` if it doesn't, and `grep` the output for a phrase you just added. The ✓ does not prove the edit landed.
-3. `Cmd-P` if a PDF is wanted — the print stylesheet is real, but eyeball page breaks.
+3. PDF wanted → a `.pdf` destination (§ _Getting a PDF_); open it and eyeball page breaks, and `file` it before it goes into any mail.
 4. Recurring set of docs → add a manifest and check it into the repo being rendered.
 5. Changing the look → change `theme.ts` in the review-md repo and cut a release, not one output file.

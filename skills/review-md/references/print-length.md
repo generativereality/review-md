@@ -4,10 +4,7 @@ When a doc has a page budget ("max 2 A4"), **measure it; do not estimate from th
 markdown.** Word count is a poor predictor because the cost is structural.
 
 ```bash
-review-md docs/X.md --quiet
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu \
-  --no-pdf-header-footer --print-to-pdf=/tmp/X.pdf "file://$PWD/rendered-docs/X.html"
-python3 -c "import re;print(len(re.findall(rb'/Type\s*/Page[^s]',open('/tmp/X.pdf','rb').read())))"
+review-md docs/X.md /tmp/X.pdf    # prints with headless Chrome; the ✓ line reports the page count
 pdftotext -layout /tmp/X.pdf - | awk 'BEGIN{p=1}/\f/{p++;print "@@@PAGE"p;next}{print}'
 ```
 
@@ -16,16 +13,13 @@ page**, so you cut the right thing instead of guessing.
 
 ## On Windows
 
-The recipe does not run as written:
+The `.pdf` destination finds Chrome or Edge under `Program Files` / `LocalAppData` itself and
+checks the file rather than Chrome's exit status. Driving Chrome by hand instead:
 
-- **There is no `--print-to-pdf` wrapper.** Drive Chrome directly,
-  `C:\Program Files\Google\Chrome\Application\chrome.exe`, with the same flags, an
-  absolute `--print-to-pdf=` path and a `file:///C:/...` URL.
 - ⚠️ **Chrome writes the byte count to stderr, which Windows PowerShell surfaces as a
   `NativeCommandError` on a run that fully succeeded.** Check the file, not the exit
   status.
-- A page count without `pdftotext`:
-  `node -e "const b=require('fs').readFileSync('x.pdf').toString('latin1');console.log((b.match(/\/Type\s*\/Page[^s]/g)||[]).length)"`.
+- `pdftotext` is usually missing; the page count is on the ✓ line.
 - A package manager installed globally (`pnpm`, `npx` shims) is often not on `PATH` in
   Git Bash or PowerShell; invoke its `.cmd` under `%APPDATA%\npm` directly.
 

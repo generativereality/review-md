@@ -1,10 +1,15 @@
 /**
  * Invocations that parse cleanly, do something other than what was asked, and exit 0.
  *
- * Both were found rendering real packs, and both disarm `--strict`, the one flag whose job
- * is to make a bad run fail — so the run that most needed checking reported success.
+ * The first two were found rendering real packs, and both disarm `--strict`, the one flag whose
+ * job is to make a bad run fail — so the run that most needed checking reported success. The
+ * third (a destination that is not .html or .pdf) sent a client an HTML file named .pdf.
  * They are refused here, before anything renders, instead of documented as traps.
  */
+
+import path from "node:path";
+
+import { OUTPUT_EXTENSIONS } from "./pdf.ts";
 
 /** Long options this CLI declares, so a flag stranded as a positional can be recognised. */
 export function knownFlags(options: Readonly<Record<string, { readonly type: string; readonly short?: string }>>): Set<string> {
@@ -56,6 +61,24 @@ export function invocationProblem(
       `'${source}' is a JSON file, not markdown. To render a pack, pass it as ` +
       `--manifest ${source}`
     );
+  }
+
+  // 3. The destination's extension is the output format. `review-md doc.md Doc.pdf` used to
+  //    write HTML under a .pdf name, print `✓ Doc.pdf` and exit 0 — and the file went out as a
+  //    mail attachment nobody could open. Now .pdf prints a real PDF (pdf.ts), and anything that
+  //    is neither HTML nor PDF is refused rather than given HTML it does not expect.
+  const destination = positionals[1];
+  if (!manifest && destination !== undefined) {
+    const ext = path.extname(destination).toLowerCase();
+    if (!(OUTPUT_EXTENSIONS as readonly string[]).includes(ext)) {
+      return (
+        `'${destination}' has ${ext ? `the extension '${ext}'` : "no extension"}, and review-md writes only ` +
+        `${OUTPUT_EXTENSIONS.join(", ")}. Give a .html destination for the page or a .pdf one for a printed PDF.`
+      );
+    }
+    if (ext === ".pdf" && argv.includes("--artifact")) {
+      return `--artifact emits a page fragment for the Artifact host, which cannot be printed to '${destination}'. Drop one of them.`;
+    }
   }
 
   return null;

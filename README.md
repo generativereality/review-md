@@ -88,7 +88,7 @@ bare `review-md` will 404.
 ## Usage
 
 ```
-review-md <src.md> [dst.html] [options]
+review-md <src.md> [dst.html | dst.pdf] [options]
 review-md --manifest <pack.json> [options]
 ```
 
