@@ -29,8 +29,13 @@ When the user says publish — **publishing is CI's job; never `npm publish` by 
 `.github/workflows/release.yml` publishes via npm OIDC trusted publishing on a `v*` tag, gated
 on the `release` environment. Every version since 0.1.1 went out that way, with provenance.
 
-1. Pull `../plugins` first: `git -C ../plugins pull --ff-only`. `sync-plugin` does not pull, and a
-   clone one release behind diverges the moment it syncs.
+1. Check `../plugins` is on `main`, then pull it: `git -C ../plugins branch --show-current` must
+   print `main`, then `git -C ../plugins pull --ff-only`. `sync-plugin` does not pull, and a clone
+   one release behind diverges the moment it syncs. It also commits and pushes to **whatever
+   branch is checked out**. On 2026-11-30 that was another session's `exercise-log` branch, with
+   `main` in a separate worktree, so the v0.1.8 sync shipped nothing until it was cherry-picked to
+   `main`. If it isn't `main`, find main with `git -C ../plugins worktree list` and sync from
+   there; don't switch branches under someone else's work.
 2. Bump the version in **both** `package.json` and `.claude-plugin/plugin.json` (keep in sync).
 3. `npm run check`, then `git commit && git push` — **main before the tag**.
 4. `git tag -a v<version> && git push origin v<version>`. The workflow verifies the tag matches
